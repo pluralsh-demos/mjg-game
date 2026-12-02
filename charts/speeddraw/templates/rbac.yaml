@@ -1,0 +1,65 @@
+{{- range $component := list "router" "manager" }}
+{{- $c := index $.Values $component }}
+{{- if $c.enabled }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "speeddraw.serviceAccountName" (list $ $component) }}
+  labels: {{- include "speeddraw.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $component }}
+  {{- with $.Values.serviceAccount.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- if $.Values.rbac.create }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "speeddraw.serviceAccountName" (list $ $component) }}
+  labels: {{- include "speeddraw.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $component }}
+rules:
+  {{- if eq $component "router" }}
+  # Resolve lobby=<code> to a pod IP.
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch]
+  {{- else }}
+  # Claim (relabel), create on demand, reap.
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch, create, patch, delete]
+  # Read the standby template, raise the pool size.
+  - apiGroups: [apps]
+    resources: [replicasets]
+    verbs: [get, list, watch, patch]
+  {{- if $.Values.secret.createIfMissing }}
+  # ensure-secret init container: create the shared Secret once.
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [{{ $.Values.secret.name | quote }}]
+    verbs: [get]
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [create]
+  {{- end }}
+  {{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "speeddraw.serviceAccountName" (list $ $component) }}
+  labels: {{- include "speeddraw.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $component }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "speeddraw.serviceAccountName" (list $ $component) }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "speeddraw.serviceAccountName" (list $ $component) }}
+    namespace: {{ $.Release.Namespace }}
+{{- end }}
+{{- end }}
+{{- end }}

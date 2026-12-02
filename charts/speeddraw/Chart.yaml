@@ -1,0 +1,6 @@
+apiVersion: v2
+name: speeddraw
+description: SpeedDraw - router, lobby manager and a warm standby pool of per-lobby game pods
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

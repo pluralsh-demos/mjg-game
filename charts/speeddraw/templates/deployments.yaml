@@ -1,0 +1,104 @@
+{{- range $component := list "router" "manager" }}
+{{- $c := index $.Values $component }}
+{{- if $c.enabled }}
+{{- $extraEnv := "" }}
+{{- if eq $component "router" }}
+{{- $extraEnv = printf "- name: MANAGER_URL\n  value: %s" (printf "http://%s-manager.%s.svc:%v" (include "speeddraw.fullname" $) $.Release.Namespace $.Values.manager.service.port | quote) }}
+{{- else }}
+{{- $extraEnv = printf "%s\n- name: STANDBY_REPLICASET\n  value: %s\n- name: POOL_MIN\n  value: %s\n- name: POOL_MAX\n  value: %s\n- name: POOL_LEAD_MINUTES\n  value: %s" (include "speeddraw.secretEnv" $) (include "speeddraw.standbyName" $ | quote) ($c.pool.min | quote) ($c.pool.max | quote) ($c.pool.leadMinutes | quote) }}
+{{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "speeddraw.fullname" $ }}-{{ $component }}
+  labels: {{- include "speeddraw.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $component }}
+spec:
+  {{- if not (and (eq $component "router") $c.autoscaling.enabled) }}
+  replicas: {{ $c.replicas }}
+  {{- end }}
+  {{- if eq $component "manager" }}
+  strategy:
+    type: Recreate
+  {{- end }}
+  selector:
+    matchLabels: {{- include "speeddraw.selectorLabels" (list $ $component) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "speeddraw.selectorLabels" (list $ $component) | nindent 8 }}
+        {{- with $c.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with $c.podAnnotations }}
+      annotations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "speeddraw.serviceAccountName" (list $ $component) }}
+      {{- include "speeddraw.podCommon" (list $ $c) | nindent 6 }}
+      {{- if and (eq $component "manager") $.Values.secret.createIfMissing }}
+      initContainers:
+        # Create the shared Secret once if it doesn't exist. Helm never renders
+        # it, so re-syncs can't rotate it (that would log out every player).
+        - name: ensure-secret
+          image: {{ include "speeddraw.image" $ }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          command: ["python", "-c"]
+          args:
+            - |
+              import base64, json, os, secrets, ssl, urllib.error, urllib.request
+              sa = "/var/run/secrets/kubernetes.io/serviceaccount"
+              ns, name, key = os.environ["POD_NAMESPACE"], os.environ["SECRET_NAME"], os.environ["SECRET_KEY"]
+              base = "https://%s:%s/api/v1/namespaces/%s/secrets" % (os.environ["KUBERNETES_SERVICE_HOST"], os.environ["KUBERNETES_SERVICE_PORT"], ns)
+              ctx = ssl.create_default_context(cafile=sa + "/ca.crt")
+              hdr = {"Authorization": "Bearer " + open(sa + "/token").read().strip(), "Content-Type": "application/json"}
+              def call(method, url, body=None):
+                  req = urllib.request.Request(url, method=method, headers=hdr, data=json.dumps(body).encode() if body else None)
+                  return urllib.request.urlopen(req, context=ctx, timeout=10)
+              try:
+                  call("GET", base + "/" + name); print("secret %s exists" % name)
+              except urllib.error.HTTPError as e:
+                  if e.code != 404: raise
+                  val = base64.b64encode(secrets.token_hex(32).encode()).decode()
+                  body = {"apiVersion": "v1", "kind": "Secret", "type": "Opaque",
+                          "metadata": {"name": name, "labels": {"app.kubernetes.io/part-of": "speeddraw"}},
+                          "data": {key: val}}
+                  try:
+                      call("POST", base, body); print("created secret %s" % name)
+                  except urllib.error.HTTPError as e2:
+                      if e2.code != 409: raise
+                      print("secret %s created concurrently" % name)
+          env:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: SECRET_NAME
+              value: {{ $.Values.secret.name | quote }}
+            - name: SECRET_KEY
+              value: {{ $.Values.secret.key | quote }}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 64Mi}
+          securityContext: {{ toYaml $.Values.securityContext | nindent 12 }}
+      {{- end }}
+      containers:
+        {{- include "speeddraw.container" (list $ $c $component $extraEnv) | nindent 8 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "speeddraw.fullname" $ }}-{{ $component }}
+  labels: {{- include "speeddraw.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $component }}
+spec:
+  type: {{ $c.service.type }}
+  selector: {{- include "speeddraw.selectorLabels" (list $ $component) | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ $c.service.port }}
+      targetPort: http
+      protocol: TCP
+{{- end }}
+{{- end }}
