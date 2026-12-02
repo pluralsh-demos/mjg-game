@@ -4,13 +4,19 @@ metadata:
   name: doom
   labels:
     app.kubernetes.io/name: doom
-  # Uncomment for TLS via cert-manager:
-  # annotations:
-  #   cert-manager.io/cluster-issuer: letsencrypt-prod
+  annotations:
+    # Let's Encrypt via Route53 DNS-01 (ClusterIssuer from plrl-eksdemo-mgmt/services/issuers)
+    cert-manager.io/cluster-issuer: dns01
 spec:
-  ingressClassName: nginx # change to your cluster's ingress class
+  # The ekslab clusters run Traefik with its ingress-nginx compatibility provider,
+  # which serves the `nginx` IngressClass (there is no `traefik` IngressClass).
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - doom.lab.pocs.plural.sh
+      secretName: doom-tls
   rules:
-    - host: doom.example.com # change to your hostname
+    - host: doom.lab.pocs.plural.sh
       http:
         paths:
           - path: /
@@ -20,6 +26,3 @@ spec:
                 name: doom
                 port:
                   name: http
-  # tls:
-  #   - hosts: [doom.example.com]
-  #     secretName: doom-tls

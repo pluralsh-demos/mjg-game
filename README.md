@@ -64,9 +64,13 @@ Space fire, E use/open doors, Shift run, 1-7 weapons, Tab automap, Esc menu.
 
 ## Deploy to Kubernetes
 
-1. Edit `k8s/ingress.yaml`: set `host` and `ingressClassName` for your cluster (and optionally enable TLS).
-2. Optionally pin the image tag in `k8s/kustomization.yaml` (e.g. `sha-abc1234`).
-3. Apply:
+The Ingress serves `https://doom.lab.pocs.plural.sh` with ingress class `nginx`. On the ekslab clusters that class
+is served by Traefik through its ingress-nginx compatibility provider. TLS comes from cert-manager using the `dns01`
+ClusterIssuer (Let's Encrypt, Route53 DNS-01), and the certificate is stored in the `doom-tls` secret. DNS for the host
+must point at the Traefik load balancer.
+
+1. Optionally pin the image tag in `k8s/kustomization.yaml` (e.g. `sha-abc1234`).
+2. Apply:
 
 ```sh
 kubectl apply -k k8s/
