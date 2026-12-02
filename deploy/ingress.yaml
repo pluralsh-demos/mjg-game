@@ -1,0 +1,27 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: escapeme
+  annotations:
+    # cert-manager issues the TLS cert into the escapeme-tls secret.
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    # The letsencrypt-prod ClusterIssuer's HTTP-01 solver uses ingressClassName nginx; route this
+    # host's challenge through the traefik class instead, without changing the shared issuer.
+    acme.cert-manager.io/http01-ingress-class: traefik
+spec:
+  ingressClassName: traefik
+  tls:
+  - hosts:
+    - escapeme.lab.pocs.plural.sh
+    secretName: escapeme-tls
+  rules:
+  - host: escapeme.lab.pocs.plural.sh
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: escapeme
+            port:
+              name: http

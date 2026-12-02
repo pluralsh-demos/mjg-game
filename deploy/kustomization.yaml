@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: escapeme
+
+labels:
+- pairs:
+    app.kubernetes.io/name: escapeme
+    app.kubernetes.io/part-of: escapeme
+  includeSelectors: true
+
+resources:
+- namespace.yaml
+- deployment.yaml
+- service.yaml
+- ingress.yaml
+
+# Image built by .github/workflows/image.yaml. Pin newTag to a sha-<short> tag for reproducible deploys.
+images:
+- name: escapeme
+  newName: ghcr.io/pluralsh-demos/mjg-game
+  newTag: main

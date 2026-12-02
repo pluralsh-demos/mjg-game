@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EscapeMe</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="lang" role="group" aria-label="Idioma / Language">
+    <button data-lang="es">ES</button>
+    <button data-lang="en">EN</button>
+  </div>
+
+  <!-- Menú principal -->
+  <section id="menu" class="screen">
+    <header class="logo">
+      <h1>Escape<span>Me</span></h1>
+      <p class="tagline" data-i18n="tagline"></p>
+    </header>
+    <h2 data-i18n="menu.pick"></h2>
+    <div id="rooms"></div>
+    <p class="muted foot" data-i18n="menu.foot"></p>
+  </section>
+
+  <!-- Introducción de la sala -->
+  <section id="intro" class="screen hidden">
+    <div class="card">
+      <span id="intro-era" class="era"></span>
+      <h2 id="intro-title"></h2>
+      <div id="intro-text"></div>
+      <div class="how">
+        <h3 data-i18n="how.title"></h3>
+        <ul>
+          <li data-i18n-html="how.1"></li>
+          <li data-i18n-html="how.2"></li>
+          <li data-i18n-html="how.3"></li>
+          <li data-i18n-html="how.4"></li>
+        </ul>
+      </div>
+      <div class="actions">
+        <button id="btn-back" class="ghost" data-i18n="btn.back"></button>
+        <button id="btn-start" data-i18n="btn.start"></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Juego -->
+  <section id="play" class="screen hidden">
+    <div class="hud">
+      <div class="hud-left">
+        <strong id="play-title"></strong>
+        <span id="hud-life" class="life"></span>
+      </div>
+      <div class="timer">
+        <div class="track"><div id="hud-bar"></div></div>
+        <span id="hud-time"></span>
+      </div>
+      <div class="hud-right">
+        <button id="btn-mute" class="ghost small" title="M"></button>
+        <button id="btn-exit" class="ghost small" title="Esc" data-i18n="btn.exit"></button>
+        <button id="btn-giveup" class="ghost small" title="K" data-i18n="btn.giveup"></button>
+        <button id="btn-restart" class="ghost small" title="R" data-i18n="btn.restart"></button>
+      </div>
+    </div>
+    <div class="stage">
+      <canvas id="canvas" width="960" height="540" tabindex="0"></canvas>
+      <aside id="notebook">
+        <h3 data-i18n="nb.title"></h3>
+        <div class="echoes"><span class="label" data-i18n="nb.echoes"></span> <span id="hud-echoes"></span></div>
+        <ul></ul>
+      </aside>
+    </div>
+  </section>
+
+  <!-- Victoria -->
+  <section id="win" class="screen hidden">
+    <div class="card center">
+      <h2 data-i18n="win.title"></h2>
+      <p id="win-text"></p>
+      <p id="win-best" class="muted"></p>
+      <div class="actions">
+        <button id="btn-menu" class="ghost" data-i18n="btn.menu"></button>
+        <button id="btn-again" data-i18n="btn.again"></button>
+      </div>
+    </div>
+  </section>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
