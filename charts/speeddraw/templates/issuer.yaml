@@ -1,0 +1,18 @@
+{{- if and .Values.ingress.enabled .Values.ingress.tls.enabled .Values.certManager.enabled (not .Values.certManager.existingClusterIssuer) }}
+{{- $i := .Values.certManager.issuer }}
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: {{ include "speeddraw.fullname" . }}-letsencrypt
+  labels: {{- include "speeddraw.labels" . | nindent 4 }}
+spec:
+  acme:
+    email: {{ required "certManager.issuer.email is required" $i.email }}
+    server: {{ $i.server }}
+    privateKeySecretRef:
+      name: {{ include "speeddraw.fullname" . }}-letsencrypt-account
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: {{ default .Values.ingress.className $i.solverIngressClass }}
+{{- end }}

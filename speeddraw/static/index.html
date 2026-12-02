@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#3b1d7a">
+  <title>SpeedDraw</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main id="app">
+    <!-- Landing -->
+    <section id="v-landing" class="view">
+      <h1 class="logo">Speed<span>Draw</span></h1>
+      <p class="tag">Five seconds. One sketch. Guess fast.</p>
+      <button id="btn-create" class="big primary">Create lobby</button>
+      <form id="f-join" class="row">
+        <input id="in-code" maxlength="4" autocomplete="off" autocapitalize="characters"
+               placeholder="CODE" aria-label="Lobby code">
+        <button class="big">Join</button>
+      </form>
+      <p id="landing-msg" class="msg"></p>
+    </section>
+
+    <!-- Preparing / connecting -->
+    <section id="v-wait" class="view">
+      <div class="spinner"></div>
+      <p id="wait-msg">Preparing lobby…</p>
+    </section>
+
+    <!-- Name entry -->
+    <section id="v-name" class="view">
+      <p class="code-chip">Lobby <b class="lobby-code"></b></p>
+      <form id="f-name">
+        <label for="in-name">Your name</label>
+        <input id="in-name" maxlength="16" autocomplete="nickname" enterkeyhint="go" required>
+        <button class="big primary">Join</button>
+      </form>
+      <p id="name-msg" class="msg"></p>
+    </section>
+
+    <!-- Message-only (full, ended, not found) -->
+    <section id="v-msg" class="view">
+      <p id="msg-text" class="headline"></p>
+      <a href="/" class="big button">Back home</a>
+    </section>
+
+    <!-- Waiting room / paused -->
+    <section id="v-lobby" class="view">
+      <p class="code-chip">Lobby <b class="lobby-code"></b></p>
+      <button id="btn-share" class="ghost">Copy invite link</button>
+      <p id="lobby-status" class="headline"></p>
+      <ol id="roster" class="roster"></ol>
+      <button id="btn-start" class="big primary">Start</button>
+    </section>
+
+    <!-- Play: preview + drawing -->
+    <section id="v-play" class="view">
+      <header class="bar">
+        <span id="play-who"></span>
+        <span id="play-timer" class="timer"></span>
+      </header>
+      <div id="timebar"><div id="timebar-fill"></div></div>
+      <div id="prompt-box"></div>
+      <div id="choice" class="row">
+        <button id="btn-fresh" class="big">Start fresh</button>
+        <button id="btn-piggy" class="big primary">Piggyback</button>
+      </div>
+      <div class="canvas-wrap"><canvas id="canvas" width="600" height="600"></canvas>
+        <div id="canvas-overlay"></div></div>
+      <div id="tools" class="tools" aria-label="Drawing tools">
+        <div id="swatches" class="swatches"></div>
+        <div id="sizes" class="sizes"></div>
+        <div id="ink" class="ink" title="Ink left this round"><div id="ink-fill"></div></div>
+      </div>
+      <form id="f-guess" class="row">
+        <input id="in-guess" maxlength="40" autocomplete="off" autocorrect="off"
+               autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="Your guess">
+        <button class="big primary">Go</button>
+      </form>
+      <p id="guess-msg" class="msg"></p>
+    </section>
+
+    <!-- Results / game over -->
+    <section id="v-results" class="view">
+      <p id="res-head" class="headline"></p>
+      <p id="res-prompt" class="reveal"></p>
+      <canvas id="res-canvas" width="300" height="300"></canvas>
+      <ul id="res-awards" class="awards"></ul>
+      <h2>Leaderboard</h2>
+      <ol id="leaders" class="roster"></ol>
+      <p id="res-next" class="msg"></p>
+      <a id="res-home" href="/" class="big button">New game</a>
+    </section>
+  </main>
+  <div id="toast"></div>
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

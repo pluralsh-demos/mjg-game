@@ -1,0 +1,20 @@
+SpeedDraw {{ .Chart.AppVersion }} installed as {{ .Release.Name }} in {{ .Release.Namespace }}.
+
+Standby pool: ReplicaSet {{ include "speeddraw.standbyName" . }} ({{ .Values.lobby.standbyReplicas }} idle lobby pods)
+  kubectl -n {{ .Release.Namespace }} get pods -l app=speeddraw-lobby -L state,lobby
+{{- if not (and .Values.router.enabled .Values.manager.enabled) }}
+
+WARNING: router and/or manager disabled; lobbies cannot be created through the cluster.
+{{- end }}
+{{- if .Values.ingress.enabled }}
+
+Public URL: http{{ if .Values.ingress.tls.enabled }}s{{ end }}://{{ .Values.ingress.host }}/
+  (DNS for {{ .Values.ingress.host }} must point at the Traefik load balancer.)
+{{- if and .Values.ingress.tls.enabled .Values.certManager.enabled }}
+  Certificate: kubectl -n {{ .Release.Namespace }} get certificate {{ .Values.ingress.tls.secretName }}
+{{- end }}
+{{- else if .Values.router.enabled }}
+
+Try it locally:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "speeddraw.fullname" . }}-router 8080:{{ .Values.router.service.port }}
+{{- end }}

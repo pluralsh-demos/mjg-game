@@ -1,0 +1,38 @@
+{{/*
+Warm pool of idle lobby pods. Claiming relabels a pod state=active, which drops
+it out of this selector; the ReplicaSet then starts a replacement. The manager
+copies .spec.template from here for on-demand pods (restartPolicy Never) and
+deletes claimed pods whose container restarted (their game ended).
+*/}}
+apiVersion: apps/v1
+kind: ReplicaSet
+metadata:
+  name: {{ include "speeddraw.standbyName" . }}
+  labels: {{- include "speeddraw.labels" . | nindent 4 }}
+    app.kubernetes.io/component: lobby
+spec:
+  {{- if not .Values.manager.enabled }}
+  replicas: {{ .Values.lobby.standbyReplicas }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "speeddraw.lobbySelectorLabels" . | nindent 6 }}
+      state: standby
+  template:
+    metadata:
+      labels:
+        {{- include "speeddraw.lobbySelectorLabels" . | nindent 8 }}
+        state: standby
+        {{- with .Values.lobby.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.lobby.podAnnotations }}
+      annotations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      automountServiceAccountToken: {{ .Values.lobby.automountServiceAccountToken }}
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: {{ .Values.lobby.terminationGracePeriodSeconds }}
+      {{- include "speeddraw.podCommon" (list . .Values.lobby) | nindent 6 }}
+      containers:
+        {{- include "speeddraw.container" (list . .Values.lobby "lobby" (include "speeddraw.secretEnv" .)) | nindent 8 }}

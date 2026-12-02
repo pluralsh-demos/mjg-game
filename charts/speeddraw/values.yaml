@@ -1,0 +1,173 @@
+# SpeedDraw: router + lobby manager + a warm standby pool of per-lobby game pods.
+# One image runs all three; each component picks its entrypoint.
+image:
+  # Built by .github/workflows/speeddraw.yaml. It shares the repo's (public) GHCR
+  # package with the DOOM image, so SpeedDraw tags are prefixed `speeddraw-`.
+  repository: ghcr.io/pluralsh-demos/mjg-game
+  tag: speeddraw-latest   # pin to speeddraw-sha-<commit> for reproducible deploys
+  pullPolicy: Always      # needed while tracking a moving tag
+imagePullSecrets: []
+
+nameOverride: ""
+fullnameOverride: ""
+
+# SPEEDDRAW_SECRET signs player session tokens and manager->lobby claims, so all
+# pods must share it and it must survive redeploys. By default the manager's
+# init container creates the Secret once if missing (random value). It's never
+# rendered by Helm, so GitOps re-syncs can't rotate it. To bring your own,
+# create the Secret yourself and set createIfMissing: false.
+secret:
+  name: speeddraw
+  key: SPEEDDRAW_SECRET
+  createIfMissing: true
+
+# Extra env for every component, for settings the backend adds later.
+commonEnv: []
+
+# --- Lobby pods ---------------------------------------------------------------
+# A ReplicaSet keeps idle pods labelled app=speeddraw-lobby,state=standby. The
+# manager claims one by relabelling it state=active,lobby=<code>, which drops it
+# out of the selector so the ReplicaSet refills the pool.
+lobby:
+  command: ["speeddraw-lobby"]
+  args: []
+  port: 8080
+  # Initial pool size. With the manager enabled the manager owns
+  # spec.replicas (it scales the pool from the claim rate between
+  # manager.pool.min and .max), so the chart leaves the field unset.
+  standbyReplicas: 2
+  automountServiceAccountToken: false   # lobby pods never call the k8s API
+  terminationGracePeriodSeconds: 5
+  env:
+    - name: MODE
+      value: pod
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {memory: 128Mi}
+  readinessProbe:
+    httpGet: {path: /healthz, port: http}
+    periodSeconds: 2
+    failureThreshold: 2
+  livenessProbe:
+    httpGet: {path: /healthz, port: http}
+    periodSeconds: 10
+    failureThreshold: 3
+  podAnnotations: {}
+  podLabels: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  topologySpreadConstraints: []
+
+# --- Router -------------------------------------------------------------------
+# Stateless proxy: resolves lobby=<code> to a pod and forwards HTTP + WebSocket.
+router:
+  enabled: true
+  command: ["speeddraw-router"]
+  args: []
+  port: 8080
+  replicas: 2
+  env: []
+  resources:
+    requests: {cpu: 100m, memory: 96Mi}
+    limits: {memory: 256Mi}
+  readinessProbe:
+    httpGet: {path: /healthz, port: http}
+  livenessProbe:
+    httpGet: {path: /healthz, port: http}
+    periodSeconds: 20
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+  service:
+    type: ClusterIP
+    port: 80
+  podAnnotations: {}
+  podLabels: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# --- Lobby manager ------------------------------------------------------------
+# Claims standby pods, creates pods on demand when the pool is empty, sizes the
+# pool, reaps finished lobbies. Uses the k8s API as its only datastore.
+manager:
+  enabled: true
+  command: ["speeddraw-manager"]
+  args: []
+  port: 8080
+  replicas: 1   # claims are atomic, but pool sizing counts claims per replica
+  pool:
+    min: 2
+    max: 20
+    leadMinutes: 2
+  env: []
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {memory: 256Mi}
+  readinessProbe:
+    httpGet: {path: /healthz, port: http}
+  livenessProbe:
+    httpGet: {path: /healthz, port: http}
+    periodSeconds: 20
+  service:
+    type: ClusterIP
+    port: 80
+  podAnnotations: {}
+  podLabels: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+serviceAccount:
+  annotations: {}
+
+rbac:
+  create: true
+
+# --- Edge ---------------------------------------------------------------------
+# The ekslab clusters run Traefik with its ingress-nginx compatibility provider,
+# serving only IngressClass `nginx` (plrl-eksdemo-mgmt helm/traefik.yaml.liquid),
+# with 3600s timeouts for WebSockets. external-dns publishes the host into the
+# tier's zone (ekslab-prod owns lab.pocs.plural.sh).
+ingress:
+  enabled: true
+  className: nginx
+  host: speed-draw.lab.pocs.plural.sh
+  annotations: {}
+  tls:
+    enabled: true
+    secretName: speeddraw-tls
+
+# cert-manager. The ekslab clusters ship ClusterIssuers `dns01` (Route53 DNS-01)
+# and `letsencrypt-prod` (HTTP-01 via class nginx). Set existingClusterIssuer: ""
+# to have the chart create its own namespaced HTTP-01 Issuer instead.
+certManager:
+  enabled: true
+  existingClusterIssuer: dns01
+  issuer:
+    email: notifications@plural.sh
+    server: https://acme-v02.api.letsencrypt.org/directory
+    solverIngressClass: ""   # defaults to ingress.className
+
+# Lock lobby pods down so only the router and manager can reach them.
+# Not enforced on ekslab today: vpc-cni runs without enableNetworkPolicy.
+networkPolicy:
+  enabled: false
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile: {type: RuntimeDefault}
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: {drop: [ALL]}
