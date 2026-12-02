@@ -7,6 +7,7 @@ metadata:
   annotations:
     # Let's Encrypt via Route53 DNS-01 (ClusterIssuer from plrl-eksdemo-mgmt/services/issuers)
     cert-manager.io/cluster-issuer: dns01
+    external-dns.alpha.kubernetes.io/target: k8s-traefik-traefik-517c946bde-c2cae3b779658235.elb.us-east-2.amazonaws.com
 spec:
   # The ekslab clusters run Traefik with its ingress-nginx compatibility provider,
   # which serves the `nginx` IngressClass (there is no `traefik` IngressClass).
