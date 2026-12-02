@@ -24,6 +24,41 @@ docker run --rm -p 8080:8080 mjg-game
 # open http://localhost:8080
 ```
 
+### Without Docker
+
+Requires git, autoconf/automake/libtool, pkg-config, python3 and curl.
+
+```sh
+# 1. Install the Emscripten SDK (same version the Dockerfile uses)
+git clone https://github.com/emscripten-core/emsdk.git ../emsdk
+../emsdk/emsdk install 3.1.74 && ../emsdk/emsdk activate 3.1.74
+source ../emsdk/emsdk_env.sh
+
+# 2. Fetch and build doom-wasm at the pinned commit (applies the same flag fixes as the Dockerfile)
+git clone https://github.com/cloudflare/doom-wasm.git ../doom-wasm
+cd ../doom-wasm && git checkout 65e0d3ae2ffa604155eebd96ed40da6567bd08f4
+sed -i \
+  -e "s/EXTRA_EXPORTED_RUNTIME_METHODS=\[\['FS','ccall'\]\]/EXPORTED_RUNTIME_METHODS=['FS','ccall','callMain']/" \
+  -e "s/-s SAFE_HEAP=1 //" -e "s/-s STACK_OVERFLOW_CHECK=1 //" \
+  -e "s/-gsource-map //" -e "s| --source-map-base /||" configure.ac
+emconfigure autoreconf -fiv
+ac_cv_exeext=".html" emconfigure ./configure --host=none-none-none
+emmake make -j"$(nproc)"
+cd -
+
+# 3. Assemble the site and serve it
+mkdir -p dist
+cp ../doom-wasm/src/websockets-doom.{js,wasm} ../doom-wasm/src/default.cfg web/index.html dist/
+curl -fsSL -o dist/doom1.wad https://raw.githubusercontent.com/Akbar30Bill/DOOM_wads/master/doom1.wad
+python3 -m http.server 8080 --directory dist
+# open http://localhost:8080
+```
+
+(On macOS use `sed -i ''` and `sysctl -n hw.ncpu` instead of `nproc`.) Any static file server works; the page
+must be served over HTTP, not opened as a `file://` URL.
+
+### Playing
+
 Click the game canvas to give it keyboard focus. Controls: W/S move, A/D strafe, O/P turn, mouse aim,
 Space fire, E use/open doors, Shift run, 1-7 weapons, Tab automap, Esc menu.
 
