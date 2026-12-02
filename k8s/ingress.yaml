@@ -1,0 +1,25 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: doom
+  labels:
+    app.kubernetes.io/name: doom
+  # Uncomment for TLS via cert-manager:
+  # annotations:
+  #   cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: nginx # change to your cluster's ingress class
+  rules:
+    - host: doom.example.com # change to your hostname
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: doom
+                port:
+                  name: http
+  # tls:
+  #   - hosts: [doom.example.com]
+  #     secretName: doom-tls
